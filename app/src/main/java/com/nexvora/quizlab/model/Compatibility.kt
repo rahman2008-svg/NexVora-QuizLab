@@ -29,7 +29,12 @@ object CompatibilityChecker {
    * Checks the model's documented requirements against the device. RAM is only compared when the
    * catalog documents a requirement; otherwise the result says it is undocumented.
    */
-  fun check(model: CatalogModel, device: DeviceProfile, alreadyDownloaded: Boolean): Compatibility {
+  fun check(
+    model: CatalogModel,
+    device: DeviceProfile,
+    alreadyDownloaded: Boolean,
+    cpuAlternatives: List<String> = emptyList(),
+  ): Compatibility {
     val blocking = mutableListOf<String>()
     val soft = mutableListOf<String>()
     if (device.androidSdk < MIN_SDK) blocking += "Needs Android 12 (API 31) or newer."
@@ -38,6 +43,11 @@ object CompatibilityChecker {
     }
     if (!alreadyDownloaded && device.freeStorageBytes < (model.sizeBytes * STORAGE_HEADROOM).toLong()) {
       blocking += "Not enough free storage: needs about ${formatBytes((model.sizeBytes * STORAGE_HEADROOM).toLong())}, ${formatBytes(device.freeStorageBytes)} free."
+    }
+    if (model.accelerators.none { it.trim().equals("cpu", ignoreCase = true) }) {
+      blocking +=
+        "This model is not declared CPU-compatible and QuizLab runs on CPU by default." +
+          if (cpuAlternatives.isNotEmpty()) " Try ${cpuAlternatives.joinToString(" or ")} instead." else ""
     }
     val need = model.minRamGb
     if (need != null) {

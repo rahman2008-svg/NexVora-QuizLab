@@ -24,3 +24,6 @@ Checked against: Android API ≥ 31, `arm64-v8a`, free storage (model size + 10%
 
 ## Import
 Settings or Model Center → Import model file → pick a `.litertlm`. The file is copied to private storage, validated by the runtime and only then registered.
+
+## Execution backend
+CPU is the default and is used even when a catalog entry lists `gpu` first. GPU is opt-in (Settings) and only offered when `libOpenCL.so` exists. LiteRT-LM 0.18.1 has no GPU capability query and no verified CPU thread option, so neither is invented. Catalog metadata says DeepSeek-R1-Distill-Qwen-1.5B supports CPU; real-device behaviour and speed are unverified. CPU is slower than GPU.

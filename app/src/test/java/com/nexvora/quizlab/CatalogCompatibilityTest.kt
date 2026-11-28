@@ -1,7 +1,6 @@
 package com.nexvora.quizlab
 
 import com.nexvora.quizlab.downloader.DownloadEngine
-import com.nexvora.quizlab.ai.LlmRuntime
 import com.nexvora.quizlab.model.CatalogModel
 import com.nexvora.quizlab.model.CatalogModelFixtures
 import com.nexvora.quizlab.model.CompatLevel
@@ -81,13 +80,6 @@ class CatalogCompatibilityTest {
     assertEquals("512 B", formatBytes(512)); assertEquals("1.0 KB", formatBytes(1024)); assertEquals("557 MB", formatBytes(584_417_280)); assertEquals("2.4 GB", formatBytes(2_588_147_712))
   }
 
-  @Test fun backendOrderAlwaysEndsWithCpu() {
-    assertEquals(listOf("gpu", "cpu"), LlmRuntime.backendOrder("gpu,cpu"))
-    assertEquals(listOf("cpu"), LlmRuntime.backendOrder("cpu"))
-    assertEquals(listOf("gpu", "cpu"), LlmRuntime.backendOrder("gpu"))
-    assertEquals(listOf("cpu"), LlmRuntime.backendOrder("npu"))
-  }
-
   @Test fun huggingFaceHostCheckAndShaNormalisation() {
     assertTrue(DownloadEngine.isHuggingFaceHost("huggingface.co"))
     assertTrue(DownloadEngine.isHuggingFaceHost("cdn-lfs.huggingface.co"))
@@ -98,5 +90,19 @@ class CatalogCompatibilityTest {
     assertNull(DownloadEngine.normalizeSha("not-a-hash"))
     assertNotNull(DownloadEngine.parseContentRange("bytes 100-199/200"))
     assertNull(DownloadEngine.parseContentRange("garbage"))
+  }
+
+  @Test fun modelWithoutCpuIsBlockedWithSuggestion() {
+    val gpuOnly = CatalogModelFixtures.model().copy(accelerators = listOf("gpu"))
+    val r = CompatibilityChecker.check(gpuOnly, device(), false, listOf("Qwen2.5-1.5B-Instruct"))
+    assertEquals(CompatLevel.INCOMPATIBLE, r.level)
+    assertTrue(r.reasons.any { it.contains("Qwen2.5-1.5B-Instruct") })
+  }
+
+  @Test fun everyCatalogModelDeclaresCpu() {
+    val models = ModelCatalogParser.parse(File("src/main/assets/model_catalog.json").readText())
+    assertTrue(models.all { m -> m.accelerators.any { it.equals("cpu", true) } })
+    val deepSeek = models.first { it.id.startsWith("deepseek") }
+    assertEquals(CompatLevel.COMPATIBLE, CompatibilityChecker.check(deepSeek, device(), false).level)
   }
 }

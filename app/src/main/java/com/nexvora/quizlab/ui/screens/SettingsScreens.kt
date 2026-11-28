@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -88,6 +89,21 @@ fun SettingsScreen(appVm: AppViewModel, onModels: () -> Unit, onStorage: () -> U
             Text("Notify when a model download finishes or fails. (The ongoing progress notification is required by Android while downloading.)", color = c.textSecondary, fontSize = 12.sp)
           }
           Switch(s.notificationsEnabled, { appVm.setNotifications(it) }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
+        }
+      }
+      GlassCard(Modifier.fillMaxWidth()) {
+        val openCl = remember { com.nexvora.quizlab.ai.BackendPolicy.deviceHasOpenCl() }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Filled.Speed, null, tint = c.accent)
+          Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("GPU acceleration (experimental)", color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+            Text(
+              if (openCl) "Off by default; inference uses the CPU. If the GPU fails, QuizLab switches back to CPU automatically."
+              else com.nexvora.quizlab.ai.BackendPolicy.GPU_UNAVAILABLE_MESSAGE,
+              color = c.textSecondary, fontSize = 12.sp,
+            )
+          }
+          Switch(s.gpuEnabled && openCl, { appVm.setGpuEnabled(it) }, enabled = openCl, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
         }
       }
       SettingRow(Icons.Filled.Key, "Hugging Face access token", if (s.hfToken.isBlank()) "Not set — needed for gated models" else "Saved on this device") { tokenDialog = true }

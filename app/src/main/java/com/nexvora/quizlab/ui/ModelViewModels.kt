@@ -37,6 +37,7 @@ data class ModelCenterState(
   val runtime: RuntimeState,
   val hasToken: Boolean,
   val notificationsEnabled: Boolean,
+  val gpuEnabled: Boolean,
 )
 
 class ModelCenterViewModel(private val c: AppContainer) : ViewModel() {
@@ -55,7 +56,11 @@ class ModelCenterViewModel(private val c: AppContainer) : ViewModel() {
       ) { installed, downloads, settings: AppSettings, runtime ->
         val device = c.models.deviceProfile()
         val ids = installed.mapNotNull { it.catalogId }.toSet()
-        val compat = c.models.catalog.associate { it.id to CompatibilityChecker.check(it, device, it.id in ids) }
+        val cpuAlt = c.models.catalog.filter { m -> m.accelerators.any { it.equals("cpu", true) } }.sortedBy { it.sizeBytes }
+        val compat =
+          c.models.catalog.associate { m ->
+            m.id to CompatibilityChecker.check(m, device, m.id in ids, cpuAlt.filter { it.id != m.id }.take(2).map { it.name })
+          }
         ModelCenterState(
           catalog = c.models.catalog,
           installed = installed,
@@ -68,6 +73,7 @@ class ModelCenterViewModel(private val c: AppContainer) : ViewModel() {
           runtime = runtime,
           hasToken = settings.hfToken.isNotBlank(),
           notificationsEnabled = settings.notificationsEnabled,
+          gpuEnabled = settings.gpuEnabled,
         )
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -139,6 +145,7 @@ class ModelTestViewModel(private val c: AppContainer) : ViewModel() {
   val state: StateFlow<TestState> = _state.asStateFlow()
 
   fun run(prompt: String) {
+    if (_state.value == TestState.Running) return
     viewModelScope.launch {
       _state.value = TestState.Running
       val settings = c.settings.settings.first()

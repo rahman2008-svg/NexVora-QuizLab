@@ -159,15 +159,7 @@ fun ModelCenterScreen(vm: ModelCenterViewModel, onBack: () -> Unit, onDetails: (
             Text("No active model", color = c.error, fontWeight = FontWeight.SemiBold)
             Text("Download or import a model, then tap Activate. Quiz generation needs one.", color = c.textSecondary, fontSize = 13.sp)
           } else {
-            Text(active.name, color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            val rt = s.runtime
-            val (txt, col) = when {
-              rt is RuntimeState.Loading && rt.modelId == active.id -> "Loading into memory…" to c.accent
-              rt is RuntimeState.Ready && rt.modelId == active.id -> "Loaded · ${rt.backend}" to c.success
-              rt is RuntimeState.Failed && rt.modelId == active.id -> rt.message to c.error
-              else -> "Active · loads on first use" to c.success
-            }
-            Text(txt, color = col, fontSize = 13.sp)
+            BackendStatus(active, s.runtime, s.gpuEnabled)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               OutlineButton("Test model", onTest, icon = Icons.Filled.Speed)
@@ -451,14 +443,16 @@ fun ModelTestScreen(vm: ModelTestViewModel, appVm: AppViewModel, onBack: () -> U
       if (active == null) {
         EmptyState("No active model", "Activate a model first.") { GradientButton("Open Model Center", onModels) }
       } else {
-        Text("Active model: ${active!!.name}", color = c.textSecondary)
+        val rt by appVm.runtimeState.collectAsStateWithLifecycle()
+        val gpuOn = (appVm.settings.collectAsStateWithLifecycle().value)?.gpuEnabled == true
+        GlassCard(Modifier.fillMaxWidth()) { BackendStatus(active!!, rt, gpuOn) }
         OutlinedTextField(
           prompt, { prompt = it }, label = { Text("Prompt") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
           colors = OutlinedTextFieldDefaults.colors(focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary, focusedBorderColor = c.accent, unfocusedBorderColor = c.glassBorder, cursorColor = c.accent),
         )
         when (val s = state) {
-          TestState.Idle -> GradientButton("Run test", { vm.run(prompt) }, Modifier.fillMaxWidth(), enabled = prompt.isNotBlank())
-          TestState.Running -> { GlassCard(Modifier.fillMaxWidth(), glow = true) { Text("Running on-device inference… (the first run loads the model)", color = c.textPrimary); Spacer(Modifier.height(8.dp)); androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.surfaceHigh) }; OutlineButton("Cancel", vm::cancel, Modifier.fillMaxWidth(), danger = true) }
+          TestState.Idle -> GradientButton("Run test", { vm.run(prompt) }, Modifier.fillMaxWidth(), enabled = prompt.isNotBlank() && rt !is RuntimeState.Generating)
+          TestState.Running -> { GlassCard(Modifier.fillMaxWidth(), glow = true) { Text(if (rt is RuntimeState.Loading) "Loading the model on CPU… the first run can take a minute." else "Generating on-device… CPU inference is slower than GPU.", color = c.textPrimary); Spacer(Modifier.height(8.dp)); androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.surfaceHigh) }; OutlineButton("Cancel", vm::cancel, Modifier.fillMaxWidth(), danger = true) }
           is TestState.Done -> {
             GlassCard(Modifier.fillMaxWidth()) { Text("Model output", color = c.accent, fontSize = 12.sp); Text(s.output.ifBlank { "(empty response)" }, color = c.textPrimary); Text("${s.millis} ms", color = c.textSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
             GradientButton("Run again", { vm.run(prompt) }, Modifier.fillMaxWidth())
@@ -467,5 +461,43 @@ fun ModelTestScreen(vm: ModelTestViewModel, appVm: AppViewModel, onBack: () -> U
         }
       }
     }
+  }
+}
+
+
+/** Active model, execution backend and status, with an honest note about CPU/GPU. */
+@Composable
+fun BackendStatus(model: ModelEntity, runtime: RuntimeState, gpuEnabled: Boolean) {
+  val c = Qz.colors
+  val planned = com.nexvora.quizlab.ai.BackendPolicy.decide(model.accelerators, gpuEnabled, com.nexvora.quizlab.ai.BackendPolicy.deviceHasOpenCl(), false)
+  val mine = when (runtime) {
+    is RuntimeState.Loading -> if (runtime.modelId == model.id) runtime else null
+    is RuntimeState.Ready -> if (runtime.modelId == model.id) runtime else null
+    is RuntimeState.Generating -> if (runtime.modelId == model.id) runtime else null
+    is RuntimeState.Failed -> if (runtime.modelId == model.id) runtime else null
+    RuntimeState.Idle -> null
+  }
+  val backend = when (mine) {
+    is RuntimeState.Ready -> mine.backend
+    is RuntimeState.Generating -> mine.backend
+    else -> planned.backend.label
+  }
+  val (status, col) = when (mine) {
+    is RuntimeState.Loading -> "Loading (initializing engine)" to c.accent
+    is RuntimeState.Ready -> "Ready" to c.success
+    is RuntimeState.Generating -> "Generating" to c.accent
+    is RuntimeState.Failed -> "Error" to c.error
+    else -> "Idle · loads on first use" to c.textSecondary
+  }
+  Text("Active Model: ${model.name}", color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+  Text("Execution Backend: $backend", color = c.textPrimary, fontSize = 14.sp)
+  Text("Status: $status", color = col, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+  if (mine is RuntimeState.Failed) Text(mine.message, color = c.error, fontSize = 12.sp)
+  if (backend == "CPU") {
+    Text(
+      if (!com.nexvora.quizlab.ai.BackendPolicy.deviceHasOpenCl()) com.nexvora.quizlab.ai.BackendPolicy.GPU_UNAVAILABLE_MESSAGE
+      else "Running on CPU (default). GPU is optional and experimental; see Settings.",
+      color = c.textSecondary, fontSize = 12.sp,
+    )
   }
 }

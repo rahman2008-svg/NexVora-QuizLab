@@ -71,6 +71,16 @@ class AppContainer(context: Context) {
   }
 
   init {
+    runtime.onGpuFailed = { scope.launch { settings.setGpuEnabled(false) } }
+    scope.launch {
+      var last: Boolean? = null
+      settings.settings.map { it.gpuEnabled }.collect { gpu ->
+        runtime.gpuEnabled = gpu
+        // Backend preference changed: drop the loaded engine so the next use re-initialises.
+        if (last != null && last != gpu && !runtime.isBusy) runtime.release()
+        last = gpu
+      }
+    }
     scope.launch { models.installed.map { l -> l.map { it.id }.toSet() }.collect { installedIds.set(it) } }
     scope.launch { downloads.rehydrate(models.catalog) }
   }

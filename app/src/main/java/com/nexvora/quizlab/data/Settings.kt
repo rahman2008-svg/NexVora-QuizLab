@@ -24,6 +24,8 @@ data class AppSettings(
   val notificationsEnabled: Boolean = true,
   val activeModelId: String? = null,
   val hfToken: String = "",
+  /** Opt-in, experimental. Default false: inference uses the CPU backend. */
+  val gpuEnabled: Boolean = false,
 )
 
 /** DataStore-backed preferences. */
@@ -35,6 +37,7 @@ class SettingsRepository(private val context: Context) {
     val notifications = booleanPreferencesKey("notifications")
     val activeModel = stringPreferencesKey("active_model_id")
     val hfToken = stringPreferencesKey("hf_token")
+    val gpu = booleanPreferencesKey("gpu_enabled")
   }
 
   val settings: Flow<AppSettings> =
@@ -48,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         notificationsEnabled = p[K.notifications] ?: true,
         activeModelId = p[K.activeModel],
         hfToken = p[K.hfToken].orEmpty(),
+        gpuEnabled = p[K.gpu] ?: false,
       )
     }
 
@@ -59,6 +63,7 @@ class SettingsRepository(private val context: Context) {
   suspend fun setTheme(t: ThemeMode) = edit { it[K.theme] = t.name }
   suspend fun setDefaultLanguage(l: QuizLanguage) = edit { it[K.language] = l.name }
   suspend fun setNotifications(on: Boolean) = edit { it[K.notifications] = on }
+  suspend fun setGpuEnabled(on: Boolean) = edit { it[K.gpu] = on }
   suspend fun setHfToken(token: String) = edit { it[K.hfToken] = token.trim() }
   suspend fun setActiveModel(id: String?) = edit {
     if (id == null) it.remove(K.activeModel) else it[K.activeModel] = id

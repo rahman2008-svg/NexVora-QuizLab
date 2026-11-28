@@ -61,6 +61,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
   fun setTheme(t: com.nexvora.quizlab.data.ThemeMode) = viewModelScope.launch { c.settings.setTheme(t) }
   fun setDefaultLanguage(l: QuizLanguage) = viewModelScope.launch { c.settings.setDefaultLanguage(l) }
   fun setNotifications(on: Boolean) = viewModelScope.launch { c.settings.setNotifications(on) }
+  fun setGpuEnabled(on: Boolean) = viewModelScope.launch { c.settings.setGpuEnabled(on) }
   fun setHfToken(t: String) = viewModelScope.launch { c.settings.setHfToken(t) }
   fun clearHistory() = viewModelScope.launch { c.quizzes.clearHistory() }
 }
