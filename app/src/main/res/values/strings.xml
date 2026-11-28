@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NexVora QuizLab</string>
+    <string name="tagline">Create. Practice. Master.</string>
+    <string name="download_channel_name">Model downloads</string>
+    <string name="download_channel_desc">Progress of AI model downloads</string>
+</resources>

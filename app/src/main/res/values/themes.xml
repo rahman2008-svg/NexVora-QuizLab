@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="qz_background">#FF050714</color>
+    <style name="Theme.QuizLab" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/qz_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/qz_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_logo_foreground</item>
+    </style>
+</resources>
