@@ -3,9 +3,7 @@ name: NexVora QuizLab - Build and Direct APK Release
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   workflow_dispatch:
 
 concurrency:
@@ -36,40 +34,31 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK Platform
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37"
-          sdkmanager "build-tools;37.0.0"
+          sdkmanager --list_installed
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
 
       - name: Make Gradle Executable
         run: chmod +x ./gradlew
 
       - name: Run Unit Tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
 
       - name: Build Debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
 
-      - name: Prepare Direct APK
+      - name: Prepare APK
         run: |
           set -e
-
-          APK=$(find app/build/outputs/apk/debug \
-            -type f -name "*.apk" | head -n 1)
-
-          if [ -z "$APK" ]; then
-            echo "APK not found!"
-            exit 1
-          fi
-
+          APK=$(find app/build/outputs/apk/debug -type f -name "*.apk" | head -n 1)
+          test -n "$APK"
           mkdir -p dist
-
           cp "$APK" dist/NexVora-QuizLab-Debug.apk
-
-          echo "APK successfully prepared:"
           ls -lh dist/
 
       - name: Upload APK Artifact
@@ -97,7 +86,7 @@ jobs:
       contents: write
 
     steps:
-      - name: Download Built APK
+      - name: Download APK Artifact
         uses: actions/download-artifact@v4
         with:
           name: NexVora-QuizLab-Debug-APK
@@ -109,9 +98,7 @@ jobs:
           tag_name: quizlab-build-${{ github.run_number }}
           name: NexVora QuizLab Build ${{ github.run_number }}
           body: |
-            # NexVora QuizLab
-
-            Automated Android APK build.
+            NexVora QuizLab - Automated Debug APK
 
             Developer: Prince AR Abdur Rahman
             Publisher: NexVora Lab's Ofc
@@ -119,10 +106,7 @@ jobs:
             Build: ${{ github.run_number }}
             Commit: ${{ github.sha }}
 
-            APK: NexVora-QuizLab-Debug.apk
-
-            Note: This is a debug-signed APK,
-            not a production-signed release.
+            This is a debug-signed APK, not a production release.
           files: dist/NexVora-QuizLab-Debug.apk
           draft: false
           prerelease: false
